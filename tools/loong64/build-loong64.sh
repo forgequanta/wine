@@ -11,17 +11,15 @@
 #   server         build the native LoongArch wineserver
 #   client-ntdll   build only the i386 unix ntdll.so (quick check)
 #   client         build the complete i386 client (unix + PE)
-#   install        install wineserver and unix modules into the runtime
 #   all            sysroot + host-tools + server + client
 #   clean          remove the build directory
+#
+# Installation is handled by install-wine-loong64.sh.
 #
 # Options:
 #   --workdir DIR       build directory (default: $HOME/wine-loong64-build)
 #   --runtime DIR       Debian i386 Wine runtime (default: /opt/lat-i386-trixie)
 #   --jobs N            parallel jobs (default: nproc)
-#   --install-server    install wineserver after build
-#   --install-client    install unix .so modules into the runtime
-#   --install-pe        also install PE modules (experimental)
 #   --no-strip          keep debug symbols in wineserver
 #
 # Environment:
@@ -38,10 +36,10 @@ RUNTIME=${WINE_RUNTIME:-/opt/lat-i386-trixie}
 JOBS=${JOBS:-$(nproc)}
 ZIG=${ZIG:-zig}
 STRIP_SERVER=1
-INSTALL_SERVER=0
-INSTALL_CLIENT=0
-INSTALL_PE=0
-ALL_UNIX=0
+
+case "${1:-}" in
+    -h|--help) sed -n '2,30p' "$0"; exit 0 ;;
+esac
 
 COMMAND=${1:-all}
 shift || true
@@ -50,10 +48,6 @@ while [ $# -gt 0 ]; do
         --workdir) WORKDIR=$2; shift 2 ;;
         --runtime) RUNTIME=$2; shift 2 ;;
         --jobs) JOBS=$2; shift 2 ;;
-        --install-server) INSTALL_SERVER=1; shift ;;
-        --install-client) INSTALL_CLIENT=1; shift ;;
-        --install-pe) INSTALL_CLIENT=1; INSTALL_PE=1; shift ;;
-        --all-unix) ALL_UNIX=1; shift ;;
         --no-strip) STRIP_SERVER=0; shift ;;
         -h|--help) sed -n '2,40p' "$0"; exit 0 ;;
         *) echo "unknown option: $1" >&2; exit 2 ;;
@@ -65,7 +59,6 @@ TOOLCHAIN=$WORKDIR/toolchain
 HOST_BUILD=$WORKDIR/host-build
 SERVER_BUILD=$WORKDIR/server-build
 CLIENT_BUILD=$WORKDIR/client-build
-RUNTIME_WINE=$RUNTIME/usr/lib/i386-linux-gnu/wine
 NLS_SOURCE=$RUNTIME/usr/share/wine
 
 SERVER_CFLAGS=${SERVER_CFLAGS:-"-O3 -march=la664 -mtune=la664 -flto=auto -fno-plt -fno-semantic-interposition -DNDEBUG -pipe"}
@@ -305,34 +298,6 @@ build_client() {
     echo "client build: $CLIENT_BUILD"
 }
 
-install_server() {
-    [ -x "$SERVER_BUILD/server/wineserver" ] || die "server not built"
-    [ -d "$RUNTIME_WINE" ] || die "runtime not found: $RUNTIME_WINE"
-    log "install wineserver -> $RUNTIME/usr/lib/wine/wineserver64"
-    install -Dm755 "$SERVER_BUILD/server/wineserver" "$RUNTIME/usr/lib/wine/wineserver64"
-}
-
-install_client() {
-    [ -d "$CLIENT_BUILD" ] || die "client not built"
-    [ -d "$RUNTIME_WINE" ] || die "runtime not found: $RUNTIME_WINE"
-    log "install ntdll.so -> $RUNTIME_WINE/i386-unix"
-    if [ "$ALL_UNIX" = 1 ]; then
-        find "$CLIENT_BUILD/dlls" -name '*.so' -type f \
-            -exec cp -f {} "$RUNTIME_WINE/i386-unix/" \;
-    else
-        install -Dm644 "$CLIENT_BUILD/dlls/ntdll/ntdll.so" \
-            "$RUNTIME_WINE/i386-unix/ntdll.so"
-    fi
-    if [ "$INSTALL_PE" = 1 ]; then
-        log "install PE modules (experimental) -> $RUNTIME_WINE/i386-windows"
-        find "$CLIENT_BUILD/dlls" "$CLIENT_BUILD/programs" \
-            -path '*/i386-windows/*' -type f \
-            \( -name '*.dll' -o -name '*.exe' -o -name '*.drv' -o -name '*.sys' \) \
-            -exec cp -f {} "$RUNTIME_WINE/i386-windows/" \;
-        echo "warning: the full PE set is not yet able to boot wineboot" >&2
-    fi
-}
-
 case "$COMMAND" in
     check)       check_tools; gen_toolchain ;;
     sysroot)     fetch_sysroot ;;
@@ -340,7 +305,6 @@ case "$COMMAND" in
     server)      build_server ;;
     client-ntdll) build_client_ntdll ;;
     client)      build_client ;;
-    install)     install_server; install_client ;;
     all)
         check_tools
         fetch_sysroot
@@ -357,8 +321,5 @@ case "$COMMAND" in
         exit 2
         ;;
 esac
-
-if [ "$INSTALL_SERVER" = 1 ]; then install_server; fi
-if [ "$INSTALL_CLIENT" = 1 ]; then install_client; fi
 
 log "done: $COMMAND"

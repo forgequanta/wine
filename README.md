@@ -68,20 +68,10 @@ tools/loong64/build-loong64.sh host-tools
 tools/loong64/build-loong64.sh server
 tools/loong64/build-loong64.sh client-ntdll
 tools/loong64/build-loong64.sh client
-tools/loong64/build-loong64.sh install
 ```
 
-Build and install the server plus the validated unix client modules:
-
-```sh
-tools/loong64/build-loong64.sh all --install-server --install-client
-```
-
-Install only:
-
-```sh
-tools/loong64/build-loong64.sh install
-```
+`build-loong64.sh` only builds; installation is handled by the separate
+installer described below.
 
 Paths can be overridden:
 
