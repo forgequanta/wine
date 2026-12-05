@@ -85,6 +85,7 @@ apply_overlay() {
 
     if [ "$ALL_UNIX" = 1 ]; then
         echo "[overlay] 安装全部 i386 unix 模块（实验）..."
+        echo "warning: replacing the whole unix set can trigger CEF/Flutter GPU crashes" >&2
         find "$client/dlls" -name '*.so' -type f \
             -exec cp -f {} "$WINE_DIR/i386-unix/" \;
     else
@@ -140,18 +141,18 @@ install_runtime() {
     trap - EXIT
 
     echo "[runtime] 修补 zlib1.dll ..."
-    local mingw_arch wine_arch in out
+    local mingw_arch wine_arch src out
     for mingw_arch in i686 x86_64; do
         wine_arch=$mingw_arch
         [ "$mingw_arch" = i686 ] && wine_arch=i386
-        for in in "$RUNTIME"/usr/$mingw_arch-w64-mingw32/lib/zlib*.dll; do
-            [ -e "$in" ] || continue
-            out="$RUNTIME/usr/lib/i386-linux-gnu/wine/$wine_arch-windows/$(basename "$in")"
-            head -c 64 "$in" > "$out"
+        for src in "$RUNTIME"/usr/$mingw_arch-w64-mingw32/lib/zlib*.dll; do
+            [ -e "$src" ] || continue
+            out="$RUNTIME/usr/lib/i386-linux-gnu/wine/$wine_arch-windows/$(basename "$src")"
+            head -c 64 "$src" > "$out"
             printf "%b" "Wine builtin DLL" >> "$out"
             printf "%b" "\0\0\0\0\0\0\0\0" >> "$out"
             printf "%b" "\0\0\0\0\0\0\0\0" >> "$out"
-            tail -c +97 "$in" >> "$out"
+            tail -c +97 "$src" >> "$out"
         done
     done
 }

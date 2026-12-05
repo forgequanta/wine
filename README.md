@@ -122,7 +122,9 @@ kept.
 - `ntdll.so` + native server: validated (`wineboot`, `wine cmd`, WeCom);
 - full PE module replacement: builds, but `wineboot` still fails during
   `msacm32`/activation context initialization, so the runtime keeps the
-  Debian PE modules and only replaces `i386-unix/*.so`.
+  Debian PE modules;
+- unix modules: only `ntdll.so` is overlaid; replacing the whole unix set
+  triggers CEF/Flutter GPU page faults.
 
 Notes:
 
