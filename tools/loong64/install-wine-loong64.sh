@@ -1,6 +1,6 @@
 #!/bin/bash
 # Install a complete Wine 10 i386 runtime for LATX, then overlay the
-# LoongArch build (native wineserver64 + i386 unix modules).
+# LoongArch build (native wineserver64 + i386 ntdll.so + gdiplus.dll).
 #
 # Step 1: download Debian trixie wine32 and its i386 dependencies into an
 #         isolated apt root and unpack them into $RUNTIME.
@@ -79,6 +79,11 @@ apply_overlay() {
         echo "请先运行: tools/loong64/build-loong64.sh all" >&2
         exit 1
     }
+    [ -f "$client/dlls/gdiplus/i386-windows/gdiplus.dll" ] || {
+        echo "找不到 $client/dlls/gdiplus/i386-windows/gdiplus.dll" >&2
+        echo "请先运行: tools/loong64/build-loong64.sh all" >&2
+        exit 1
+    }
 
     echo "[overlay] 安装原生 wineserver64 ..."
     install -Dm755 "$server" "$RUNTIME/usr/lib/wine/wineserver64"
@@ -95,8 +100,12 @@ apply_overlay() {
         echo "[overlay] 其余 unix 模块保留 Debian（全量替换会导致 CEF/Flutter GPU 崩溃）"
     fi
 
-    # PE 模块暂不覆盖：全量 PE 启动仍有 msacm32 初始化问题。
-    echo "[overlay] 保留 Debian PE 模块"
+    echo "[overlay] 安装 gdiplus.dll（双线性缩放优化）..."
+    install -Dm644 "$client/dlls/gdiplus/i386-windows/gdiplus.dll" \
+        "$WINE_DIR/i386-windows/gdiplus.dll"
+
+    # 其余 PE 模块保留 Debian：全量 PE 启动仍有 msacm32 初始化问题。
+    echo "[overlay] 其余 PE 模块保留 Debian"
 }
 
 install_runtime() {

@@ -36,7 +36,13 @@ Client:
 - apply Debian's `fstype` fix for built-in fonts;
 - register `wine/server_tmpdir.h` so `makedep` finds it;
 - optimize `NtYieldExecution` by dropping two `getrusage` calls from
-  every timed wait.
+  every timed wait;
+- apply selected wine-staging performance patches:
+  - `ntdll`: reuse async file I/O structures instead of reallocating;
+  - `server`: do not wake waiters before a terminated thread is gone;
+  - `server`: fix `GetMessage` after a previous `PeekMessage`;
+  - `gdiplus`: remove `ceilf`/`floorf` from bilinear scaling and use
+    pre-multiplied ARGB data.
 
 ## Build
 
@@ -95,10 +101,12 @@ The script performs two steps:
 1. downloads Debian trixie `wine 10.0~repack` and its i386 dependencies
    into an isolated apt root, unpacks them into `/opt/lat-i386-trixie`
    (the host dpkg database is not modified);
-2. overlays the native `wineserver64` and the i386 `ntdll.so` built by
-   `build-loong64.sh`, then creates the host symlinks and the LATX bind
-   mount. The other unix modules stay from Debian: replacing the whole set
-   triggers CEF/Flutter GPU crashes.
+2. overlays the native `wineserver64`, the i386 `ntdll.so` and the
+   `gdiplus.dll` PE module built by `build-loong64.sh`, then creates the
+   host symlinks and the LATX bind mount. The other unix modules and PE
+   modules stay from Debian: replacing the whole unix set triggers
+   CEF/Flutter GPU crashes, and the full PE set still fails during
+   `msacm32` initialization.
 
 Useful options:
 
@@ -112,9 +120,9 @@ Useful options:
 ```
 
 LATX (the `lat` package) is a host prerequisite. The per-user Wine prefix
-is not installed. The full PE set is currently not overlaid because it
-still fails during `msacm32` initialization; the Debian PE modules are
-kept.
+is not installed. Only `gdiplus.dll` is overlaid from the PE set; the rest
+stays from Debian because the full PE set still fails during `msacm32`
+initialization.
 
 ## Status
 
@@ -122,9 +130,14 @@ kept.
 - `ntdll.so` + native server: validated (`wineboot`, `wine cmd`, WeCom);
 - full PE module replacement: builds, but `wineboot` still fails during
   `msacm32`/activation context initialization, so the runtime keeps the
-  Debian PE modules;
+  Debian PE modules and only overlays `gdiplus.dll`;
 - unix modules: only `ntdll.so` is overlaid; replacing the whole unix set
-  triggers CEF/Flutter GPU page faults.
+  triggers CEF/Flutter GPU page faults;
+- `gdiplus` scaling benchmark under LATX: about 76 s for 3000 high-quality
+  bilinear scalings with the Debian DLL vs about 53 s with this build
+  (about 30% faster);
+- esync (`WINEESYNC=1`) was evaluated but makes WeCom exit after startup,
+  so it is not included.
 
 Notes:
 
@@ -146,10 +159,13 @@ empty `HOME` and an empty work directory:
   microbenchmark measured about 26.8 us vs 29.9 us for the Debian
   ntdll (about -10%);
 - a 20000-iteration SuspendThread/ResumeThread stress test passes;
-- WeCom starts with the expected window; settled idle CPU is about
-  2.6% for `UIThread` and 2.8% for the native `wineserver64`;
-- all PE modules build, but they are not installed by default because
-  the full PE set still fails during `msacm32` initialization.
+- WeCom starts with the expected window; settled idle CPU is about 4%
+  for `UIThread` and 4% for the native `wineserver64`, with no page
+  fault, GPU crash or error dialog;
+- the patched `gdiplus.dll` is loaded by WeCom and makes the bilinear
+  scaling benchmark about 30% faster;
+- all PE modules build, but only `gdiplus.dll` is installed because the
+  full PE set still fails during `msacm32` initialization.
 
 The clean build used only the documented prerequisites (zig, LLVM 19,
 python3/curl/pkg-config/dpkg-deb and the Debian i386 Wine runtime); it
