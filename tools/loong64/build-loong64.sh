@@ -99,8 +99,6 @@ check_tools() {
     [ -n "$LLVM_DLLTOOL" ] || die "llvm-dlltool not found (install llvm-19)"
     export LLVM_WINDRES LLVM_DLLTOOL
 
-    [ -f "$NLS_SOURCE/nls/locale.nls" ] || \
-        die "Wine runtime data not found: $NLS_SOURCE/nls/locale.nls (use --runtime)"
     echo "wine source : $WINE_SRC"
     echo "work dir    : $WORKDIR"
     echo "runtime     : $RUNTIME"
@@ -205,6 +203,8 @@ build_host_tools() {
     log "build native host tools"
     check_tools
     gen_toolchain
+    [ -f "$NLS_SOURCE/nls/locale.nls" ] || \
+        die "Wine runtime data not found: $NLS_SOURCE/nls/locale.nls (use --runtime)"
     mkdir -p "$WORKDIR/share"
     ln -sfn "$NLS_SOURCE" "$WORKDIR/share/wine"
 
