@@ -945,6 +945,7 @@ SOURCES = \
 	wine/rbtree.h \
 	wine/schrpc.idl \
 	wine/server.h \
+	wine/server_tmpdir.h \
 	wine/server_protocol.h \
 	wine/strmbase.h \
 	wine/svcctl.idl \
