@@ -32,6 +32,7 @@ WINE_VERSION=${WINE_VERSION:-}
 FORCE_RUNTIME=0
 SKIP_RUNTIME=0
 SKIP_OVERLAY=0
+ALL_UNIX=0
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -43,6 +44,7 @@ while [ $# -gt 0 ]; do
         --suite) SUITE=$2; shift 2 ;;
         --mirror) MIRROR=$2; shift 2 ;;
         --wine-version) WINE_VERSION=$2; shift 2 ;;
+        --all-unix) ALL_UNIX=1; shift ;;
         -h|--help) sed -n '2,30p' "$0"; exit 0 ;;
         *) echo "unknown option: $1" >&2; exit 2 ;;
     esac
@@ -79,11 +81,18 @@ apply_overlay() {
     }
 
     echo "[overlay] 安装原生 wineserver64 ..."
-    install -Dm755 "$server" "$WINE_DIR/wineserver64"
+    install -Dm755 "$server" "$RUNTIME/usr/lib/wine/wineserver64"
 
-    echo "[overlay] 安装 i386 unix 模块 ..."
-    find "$client/dlls" -name '*.so' -type f \
-        -exec cp -f {} "$WINE_DIR/i386-unix/" \;
+    if [ "$ALL_UNIX" = 1 ]; then
+        echo "[overlay] 安装全部 i386 unix 模块（实验）..."
+        find "$client/dlls" -name '*.so' -type f \
+            -exec cp -f {} "$WINE_DIR/i386-unix/" \;
+    else
+        echo "[overlay] 安装 ntdll.so ..."
+        install -Dm644 "$client/dlls/ntdll/ntdll.so" \
+            "$WINE_DIR/i386-unix/ntdll.so"
+        echo "[overlay] 其余 unix 模块保留 Debian（全量替换会导致 CEF/Flutter GPU 崩溃）"
+    fi
 
     # PE 模块暂不覆盖：全量 PE 启动仍有 msacm32 初始化问题。
     echo "[overlay] 保留 Debian PE 模块"

@@ -105,9 +105,10 @@ The script performs two steps:
 1. downloads Debian trixie `wine 10.0~repack` and its i386 dependencies
    into an isolated apt root, unpacks them into `/opt/lat-i386-trixie`
    (the host dpkg database is not modified);
-2. overlays the native `wineserver64` and the i386 unix modules built by
+2. overlays the native `wineserver64` and the i386 `ntdll.so` built by
    `build-loong64.sh`, then creates the host symlinks and the LATX bind
-   mount.
+   mount. The other unix modules stay from Debian: replacing the whole set
+   triggers CEF/Flutter GPU crashes.
 
 Useful options:
 
@@ -117,6 +118,7 @@ Useful options:
 --skip-runtime       keep the runtime, only apply the overlay
 --skip-overlay       install only the Debian i386 runtime
 --wine-version VER   pin wine/wine32 version
+--all-unix           overlay all unix modules (experimental)
 ```
 
 LATX (the `lat` package) is a host prerequisite. The per-user Wine prefix
@@ -127,7 +129,7 @@ kept.
 ## Status
 
 - native `wineserver64`: validated with the Debian i386 client;
-- unix client modules: validated (`wineboot`, `wine cmd`, WeCom start);
+- `ntdll.so` + native server: validated (`wineboot`, `wine cmd`, WeCom);
 - full PE module replacement: builds, but `wineboot` still fails during
   `msacm32`/activation context initialization, so the runtime keeps the
   Debian PE modules and only replaces `i386-unix/*.so`.

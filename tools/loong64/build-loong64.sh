@@ -41,6 +41,7 @@ STRIP_SERVER=1
 INSTALL_SERVER=0
 INSTALL_CLIENT=0
 INSTALL_PE=0
+ALL_UNIX=0
 
 COMMAND=${1:-all}
 shift || true
@@ -52,6 +53,7 @@ while [ $# -gt 0 ]; do
         --install-server) INSTALL_SERVER=1; shift ;;
         --install-client) INSTALL_CLIENT=1; shift ;;
         --install-pe) INSTALL_CLIENT=1; INSTALL_PE=1; shift ;;
+        --all-unix) ALL_UNIX=1; shift ;;
         --no-strip) STRIP_SERVER=0; shift ;;
         -h|--help) sed -n '2,40p' "$0"; exit 0 ;;
         *) echo "unknown option: $1" >&2; exit 2 ;;
@@ -306,15 +308,21 @@ build_client() {
 install_server() {
     [ -x "$SERVER_BUILD/server/wineserver" ] || die "server not built"
     [ -d "$RUNTIME_WINE" ] || die "runtime not found: $RUNTIME_WINE"
-    log "install wineserver -> $RUNTIME_WINE/wineserver64"
-    install -Dm755 "$SERVER_BUILD/server/wineserver" "$RUNTIME_WINE/wineserver64"
+    log "install wineserver -> $RUNTIME/usr/lib/wine/wineserver64"
+    install -Dm755 "$SERVER_BUILD/server/wineserver" "$RUNTIME/usr/lib/wine/wineserver64"
 }
 
 install_client() {
     [ -d "$CLIENT_BUILD" ] || die "client not built"
     [ -d "$RUNTIME_WINE" ] || die "runtime not found: $RUNTIME_WINE"
-    log "install unix modules -> $RUNTIME_WINE/i386-unix"
-    find "$CLIENT_BUILD/dlls" -name '*.so' -type f -exec cp -f {} "$RUNTIME_WINE/i386-unix/" \;
+    log "install ntdll.so -> $RUNTIME_WINE/i386-unix"
+    if [ "$ALL_UNIX" = 1 ]; then
+        find "$CLIENT_BUILD/dlls" -name '*.so' -type f \
+            -exec cp -f {} "$RUNTIME_WINE/i386-unix/" \;
+    else
+        install -Dm644 "$CLIENT_BUILD/dlls/ntdll/ntdll.so" \
+            "$RUNTIME_WINE/i386-unix/ntdll.so"
+    fi
     if [ "$INSTALL_PE" = 1 ]; then
         log "install PE modules (experimental) -> $RUNTIME_WINE/i386-windows"
         find "$CLIENT_BUILD/dlls" "$CLIENT_BUILD/programs" \
