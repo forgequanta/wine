@@ -220,7 +220,8 @@ struct addr_range
     } *free;
 };
 
-static size_t page_mask;
+static size_t host_page_mask;
+static const size_t page_mask = 0xfff;
 static const mem_size_t granularity_mask = 0xffff;
 static struct addr_range ranges32;
 static struct addr_range ranges64;
@@ -259,12 +260,12 @@ static struct session session =
 
 void init_memory(void)
 {
-    page_mask = sysconf( _SC_PAGESIZE ) - 1;
+    /* Wine's PE mapping protocol and the i386 clients use 4k pages.  The
+     * native LoongArch host may have 16k pages; keep 4k for the protocol and
+     * image-layout calculations, and a separate host mask for real mmap(). */
+    host_page_mask = sysconf( _SC_PAGESIZE ) - 1;
     free_map_addr( 0x60000000, 0x1c000000 );
     free_map_addr( 0x600000000000, 0x100000000000 );
-    if (page_mask != 0xfff)
-        fprintf( stderr, "wineserver: page size is %uk but Wine requires 4k pages, expect problems\n",
-                 (int)(page_mask + 1) / 1024 );
 }
 
 static void ranges_dump( struct object *obj, int verbose )
@@ -1286,7 +1287,7 @@ void free_map_addr( client_ptr_t base, mem_size_t size )
 
 int get_page_size(void)
 {
-    return page_mask + 1;
+    return host_page_mask + 1;
 }
 
 struct mapping *create_session_mapping( struct object *root, const struct unicode_str *name,
@@ -1329,7 +1330,7 @@ static struct session_block *grow_session_mapping( mem_size_t needed )
     void *tmp;
 
     new_size = max( old_size * 3 / 2, old_size + max( needed, 0x10000 ) );
-    new_size = (new_size + page_mask) & ~((mem_size_t)page_mask);
+    new_size = (new_size + host_page_mask) & ~((mem_size_t)host_page_mask);
     assert( new_size > old_size );
 
     unix_fd = get_unix_fd( session_mapping->fd );

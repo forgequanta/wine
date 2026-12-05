@@ -1861,6 +1861,9 @@ static void init_supported_machines(void)
         supported_machines[count++] = IMAGE_FILE_MACHINE_I386;
         /* supported_machines[count++] = IMAGE_FILE_MACHINE_ARMNT;  not supported yet */
     }
+#elif defined(__loongarch__) || defined(__loongarch64)
+    /* Native LoongArch wineserver serving i386 Wine clients. */
+    supported_machines[count++] = IMAGE_FILE_MACHINE_I386;
 #else
 #error Unsupported machine
 #endif

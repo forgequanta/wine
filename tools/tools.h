@@ -486,6 +486,9 @@ static inline struct target get_default_target(void)
     target.cpu = CPU_ARM;
 #elif defined(__aarch64__)
     target.cpu = CPU_ARM64;
+#elif defined(__loongarch__) || defined(__loongarch64)
+    /* 64-bit little-endian; placeholder target for tools used by the server build */
+    target.cpu = CPU_ARM64;
 #else
 #error Unsupported CPU
 #endif

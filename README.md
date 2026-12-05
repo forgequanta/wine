@@ -1,3 +1,61 @@
+# LoongArch native wineserver branch (Wine 10.0)
+
+This branch is based on **Wine 10.0** and adds a native 64-bit LoongArch
+`wineserver` for the following setup:
+
+```text
+i386 Windows application
+  -> Debian i386 Wine 10 client (translated by LATX)
+  -> native LoongArch wineserver64
+  -> Loongnix 25 / loong64
+```
+
+The 32-bit Wine client is unchanged; only the server is built for
+LoongArch, removing the LATX translation overhead of `wineserver32`.
+
+Changes include:
+
+- recognize `loongarch64` in `configure` / `configure.ac`;
+- report `IMAGE_FILE_MACHINE_I386` from the native server;
+- add LoongArch 64-bit Windows type definitions for the server build;
+- apply Debian's `server_tmpdir` patch so the server uses
+  `/run/user/<uid>/wine` like the Debian client;
+- match Debian's `SERVER_PROTOCOL_VERSION` (1);
+- separate 4K protocol/image page size from the host page size, so the
+  server works on 16K-page LoongArch kernels.
+
+Build (server only):
+
+```sh
+CFLAGS="-O3 -march=la664 -mtune=la664 -flto=auto -fno-plt \
+        -fno-semantic-interposition -DNDEBUG -pipe"
+LDFLAGS="-Wl,-O1 -Wl,--as-needed -flto=auto"
+make -C server -j$(nproc) CFLAGS="$CFLAGS" LDFLAGS="$LDFLAGS"
+strip --strip-all server/wineserver
+```
+
+Deploy the binary as `wineserver64` in the i386 Wine runtime, for example:
+
+```sh
+install -Dm755 server/wineserver \
+  /opt/lat-i386-trixie/usr/lib/wine/wineserver64
+```
+
+Debian's `/usr/lib/wine/wineserver` script prefers `wineserver64` when it
+exists. A prebuilt `wineserver-wine10.0-loongarch64` is available in the
+GitHub Releases of this fork.
+
+Notes:
+
+- The server must be started by the Wine client, not manually.
+- Clean `AppData/Local/Temp/temp_profile_*` in the Wine prefix before
+  starting WeCom if a previous instance was killed.
+- Do **not** enable `LATX_AOT_WINE_PEFILES_CACHE`; generating AOT for large
+  PE files can freeze the UI on first run.
+- This is an experimental compatibility branch, not upstream Wine.
+
+---
+
 ## INTRODUCTION
 
 Wine is a program which allows running Microsoft Windows programs

@@ -171,6 +171,7 @@ HOST_ARCH=unknown
 case "$host_cpu" in
   aarch64*)        HOST_ARCH=aarch64 ;;
   arm*)            HOST_ARCH=arm ;;
+  loongarch*)      HOST_ARCH=loongarch64 ;;
   i[[3456789]]86*) HOST_ARCH=i386 ;;
   x86_64)          HOST_ARCH=x86_64 ;;
 esac

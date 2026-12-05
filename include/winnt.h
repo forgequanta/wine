@@ -1978,6 +1978,25 @@ typedef ARM64_NT_CONTEXT CONTEXT, *PCONTEXT;
 
 #endif /* __aarch64__ */
 
+#if defined(__loongarch__) || defined(__loongarch64)
+
+/* LoongArch has no Windows ABI in upstream Wine; the native server is only used
+ * with i386 clients, so reuse the AMD64 context layout for the generic types. */
+#define CONTEXT_CONTROL CONTEXT_AMD64_CONTROL
+#define CONTEXT_INTEGER CONTEXT_AMD64_INTEGER
+#define CONTEXT_SEGMENTS CONTEXT_AMD64_SEGMENTS
+#define CONTEXT_FLOATING_POINT CONTEXT_AMD64_FLOATING_POINT
+#define CONTEXT_DEBUG_REGISTERS CONTEXT_AMD64_DEBUG_REGISTERS
+#define CONTEXT_XSTATE CONTEXT_AMD64_XSTATE
+#define CONTEXT_FULL CONTEXT_AMD64_FULL
+#define CONTEXT_ALL CONTEXT_AMD64_ALL
+
+typedef AMD64_CONTEXT CONTEXT, *PCONTEXT;
+typedef IMAGE_AMD64_RUNTIME_FUNCTION_ENTRY RUNTIME_FUNCTION, *PRUNTIME_FUNCTION;
+typedef SCOPE_TABLE_AMD64 SCOPE_TABLE, *PSCOPE_TABLE;
+
+#endif /* __loongarch__ */
+
 #if !defined(CONTEXT_FULL) && !defined(RC_INVOKED)
 #error You need to define a CONTEXT for your CPU
 #endif

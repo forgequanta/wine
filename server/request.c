@@ -592,6 +592,8 @@ static void create_dir( const char *name, struct stat *st )
     if (st->st_mode & 077) fatal_error( "%s must not be accessible by other users\n", name );
 }
 
+#include <wine/server_tmpdir.h>
+
 /* create the server directory and chdir to it */
 static char *create_server_dir( int force )
 {
@@ -643,8 +645,7 @@ static char *create_server_dir( int force )
     if (asprintf( &base_dir, "%s/.wineserver", config_dir ) == -1)
         fatal_error( "out of memory\n" );
 #else
-    if (asprintf( &base_dir, "/tmp/.wine-%u", getuid() ) == -1)
-        fatal_error( "out of memory\n" );
+    base_dir = server_tmpdir( config_dir );
 #endif
     create_dir( base_dir, &st2 );
 

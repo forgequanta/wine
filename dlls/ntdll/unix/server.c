@@ -1244,6 +1244,7 @@ int server_pipe( int fd[2] )
     return ret;
 }
 
+#include "wine/server_tmpdir.h"
 
 /***********************************************************************
  *           init_server_dir
@@ -1255,7 +1256,10 @@ static const char *init_server_dir( dev_t dev, ino_t ino )
 #ifdef __ANDROID__  /* there's no /tmp dir on Android */
     asprintf( &dir, "%s/.wineserver/server-%llx-%llx", config_dir, (unsigned long long)dev, (unsigned long long)ino );
 #else
-    asprintf( &dir, "/tmp/.wine-%u/server-%llx-%llx", getuid(), (unsigned long long)dev, (unsigned long long)ino );
+    if (asprintf( &dir, "%s/server-%llx-%llx", server_tmpdir( config_dir ), (unsigned long long)dev, (unsigned long long)ino ) < 0)
+    {
+        fatal_error("error selecting temporary directory (client)\n");
+    }
 #endif
     return dir;
 }
