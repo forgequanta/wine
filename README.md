@@ -92,6 +92,38 @@ tools/loong64/build-loong64.sh all \
   --jobs 8
 ```
 
+## Install
+
+After building, install a complete Wine runtime with:
+
+```sh
+sudo tools/loong64/install-wine-loong64.sh --workdir ~/wine-loong64-build
+```
+
+The script performs two steps:
+
+1. downloads Debian trixie `wine 10.0~repack` and its i386 dependencies
+   into an isolated apt root, unpacks them into `/opt/lat-i386-trixie`
+   (the host dpkg database is not modified);
+2. overlays the native `wineserver64` and the i386 unix modules built by
+   `build-loong64.sh`, then creates the host symlinks and the LATX bind
+   mount.
+
+Useful options:
+
+```sh
+--runtime DIR        runtime path (default /opt/lat-i386-trixie)
+--force-runtime      reinstall the Debian i386 runtime from scratch
+--skip-runtime       keep the runtime, only apply the overlay
+--skip-overlay       install only the Debian i386 runtime
+--wine-version VER   pin wine/wine32 version
+```
+
+LATX (the `lat` package) is a host prerequisite. The per-user Wine prefix
+is not installed. The full PE set is currently not overlaid because it
+still fails during `msacm32` initialization; the Debian PE modules are
+kept.
+
 ## Status
 
 - native `wineserver64`: validated with the Debian i386 client;
