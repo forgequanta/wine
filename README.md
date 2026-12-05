@@ -1,19 +1,24 @@
-# LoongArch native wineserver branch (Wine 10.0)
+# LoongArch Wine 10 branch (native wineserver + i386 client)
 
-This branch is based on **Wine 10.0** and adds a native 64-bit LoongArch
-`wineserver` for the following setup:
+This branch is based on **Wine 10.0** and targets the following setup:
 
 ```text
 i386 Windows application
-  -> Debian i386 Wine 10 client (translated by LATX)
+  -> i386 Wine 10 client (built with zig, translated by LATX)
   -> native LoongArch wineserver64
   -> Loongnix 25 / loong64
 ```
 
-The 32-bit Wine client is unchanged; only the server is built for
-LoongArch, removing the LATX translation overhead of `wineserver32`.
+Both parts are built on loong64:
 
-Changes include:
+- **server**: native 64-bit LoongArch `wineserver`, removing the LATX
+  translation overhead of the i386 `wineserver32`;
+- **client**: i386 unix modules (`.so`) and optionally PE modules
+  (`.dll/.exe`) cross-compiled with zig.
+
+## Changes
+
+Server:
 
 - recognize `loongarch64` in `configure` / `configure.ac`;
 - report `IMAGE_FILE_MACHINE_I386` from the native server;
@@ -24,26 +29,76 @@ Changes include:
 - separate 4K protocol/image page size from the host page size, so the
   server works on 16K-page LoongArch kernels.
 
-Build (server only):
+Client:
+
+- backport Debian's module entry point relocation fix (needed on 16K
+  pages and with image relocation);
+- apply Debian's `fstype` fix for built-in fonts;
+- register `wine/server_tmpdir.h` so `makedep` finds it;
+- optimize `NtYieldExecution` by dropping two `getrusage` calls from
+  every timed wait.
+
+## Build
+
+Requirements:
+
+- Loongnix 25 / loong64;
+- `zig` 0.17 or newer;
+- LLVM 19 tools (`llvm-windres-19`, `llvm-dlltool-19`);
+- `python3`, `curl`, `pkg-config`, `dpkg-deb`;
+- a Debian i386 Wine runtime, by default `/opt/lat-i386-trixie`
+  (used for `nls` data and deployment).
+
+Run the full build:
 
 ```sh
-CFLAGS="-O3 -march=la664 -mtune=la664 -flto=auto -fno-plt \
-        -fno-semantic-interposition -DNDEBUG -pipe"
-LDFLAGS="-Wl,-O1 -Wl,--as-needed -flto=auto"
-make -C server -j$(nproc) CFLAGS="$CFLAGS" LDFLAGS="$LDFLAGS"
-strip --strip-all server/wineserver
+tools/loong64/build-loong64.sh all
 ```
 
-Deploy the binary as `wineserver64` in the i386 Wine runtime, for example:
+The script creates a work directory (`~/wine-loong64-build` by default)
+containing the generated cross compiler wrappers, the i386 sysroot, the
+native host tools, the server build and the client build.
+
+Useful commands:
 
 ```sh
-install -Dm755 server/wineserver \
-  /opt/lat-i386-trixie/usr/lib/wine/wineserver64
+tools/loong64/build-loong64.sh check
+tools/loong64/build-loong64.sh sysroot
+tools/loong64/build-loong64.sh host-tools
+tools/loong64/build-loong64.sh server
+tools/loong64/build-loong64.sh client-ntdll
+tools/loong64/build-loong64.sh client
+tools/loong64/build-loong64.sh install
 ```
 
-Debian's `/usr/lib/wine/wineserver` script prefers `wineserver64` when it
-exists. A prebuilt `wineserver-wine10.0-loongarch64` is available in the
-GitHub Releases of this fork.
+Build and install the server plus the validated unix client modules:
+
+```sh
+tools/loong64/build-loong64.sh all --install-server --install-client
+```
+
+Install only:
+
+```sh
+tools/loong64/build-loong64.sh install
+```
+
+Paths can be overridden:
+
+```sh
+tools/loong64/build-loong64.sh all \
+  --workdir /home/wgq/wine-build \
+  --runtime /opt/lat-i386-trixie \
+  --jobs 8
+```
+
+## Status
+
+- native `wineserver64`: validated with the Debian i386 client;
+- unix client modules: validated (`wineboot`, `wine cmd`, WeCom start);
+- full PE module replacement: builds, but `wineboot` still fails during
+  `msacm32`/activation context initialization, so the runtime keeps the
+  Debian PE modules and only replaces `i386-unix/*.so`.
 
 Notes:
 
