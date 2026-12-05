@@ -109,6 +109,27 @@ Notes:
   PE files can freeze the UI on first run.
 - This is an experimental compatibility branch, not upstream Wine.
 
+## Verification
+
+A clean clone was built with `tools/loong64/build-loong64.sh all` using an
+empty `HOME` and an empty work directory:
+
+- `wineboot -u` completed and populated 842 files in `system32`;
+- `wine cmd /c echo` works;
+- `NtYieldExecution` contains no `getrusage` calls; a timed-wait
+  microbenchmark measured about 26.8 us vs 29.9 us for the Debian
+  ntdll (about -10%);
+- a 20000-iteration SuspendThread/ResumeThread stress test passes;
+- WeCom starts with the expected window; settled idle CPU is about
+  2.6% for `UIThread` and 2.8% for the native `wineserver64`;
+- all PE modules build, but they are not installed by default because
+  the full PE set still fails during `msacm32` initialization.
+
+The clean build used only the documented prerequisites (zig, LLVM 19,
+python3/curl/pkg-config/dpkg-deb and the Debian i386 Wine runtime); it
+did not depend on the maintainer's wrappers, previous build trees or
+installed sysroot.
+
 ---
 
 ## INTRODUCTION
